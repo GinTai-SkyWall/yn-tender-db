@@ -371,7 +371,7 @@ try{document.documentElement.dataset.theme=localStorage.getItem("yntb_theme_v2")
 
   /* ===== 口径与项目库标题 ===== */
   .quality-summary{font-size:12.5px;line-height:1.65;color:var(--muted);margin:12px 0 0;padding:8px 14px;border-radius:9px;background:var(--surface-subtle);border:1px solid var(--line-soft)}
-  .resultbar{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:18px 0 10px;flex-wrap:wrap}
+  .resultbar{display:flex;gap:12px;align-items:center;justify-content:space-between;margin:18px 0 10px;flex-wrap:wrap;scroll-margin-top:118px}
   .resultbar h2{margin:0;font-size:19px;font-weight:700;display:flex;align-items:center;gap:9px}
   .result-scope{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;color:var(--muted);padding:2px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line)}
   .result-scope[data-org]{color:var(--org-fg);background:var(--org-wash);border-color:color-mix(in srgb,var(--org-fg) 30%,transparent)}
@@ -471,6 +471,31 @@ try{document.documentElement.dataset.theme=localStorage.getItem("yntb_theme_v2")
   .actbtn.on{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-fg);font-weight:600}
   .empty{padding:52px 16px;text-align:center;color:var(--muted);font-size:15px}
   .empty button{margin-top:14px}
+
+  /* ===== 项目库分页栏 ===== */
+  .pager{
+    display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px;
+    margin-top:12px;padding:10px 16px;border:1px solid var(--line);border-radius:11px;background:var(--surface);
+    font-size:13px;color:var(--muted);
+  }
+  .pager-info{font-family:var(--num);white-space:nowrap}
+  .pager-info b{color:var(--ink);font-weight:600}
+  .pager-nav{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+  .pgbtn{
+    min-width:34px;height:34px;padding:0 10px;border-radius:8px;border:1px solid var(--line);
+    background:var(--surface-subtle);color:var(--ink-soft);font-family:var(--num);font-size:13px;font-weight:500;
+    display:inline-flex;align-items:center;justify-content:center;
+  }
+  .pgbtn:hover:not(:disabled){background:var(--hover);border-color:var(--line-strong);color:var(--ink)}
+  .pgbtn.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-ink);font-weight:700}
+  .pgbtn:disabled{opacity:.42;cursor:not-allowed}
+  .pg-ellipsis{padding:0 4px;color:var(--muted);user-select:none}
+  .pager-size{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .pager-size select{
+    height:34px;padding:0 8px;border-radius:8px;border:1px solid var(--line);
+    background:var(--surface-subtle);color:var(--ink);font-size:13px;cursor:pointer;
+  }
+  .pager-size select option{background:var(--surface-solid);color:var(--ink)}
 
   /* ===== 悬浮快捷条 & Toast ===== */
   .floatbar{position:fixed;right:24px;bottom:24px;z-index:40;display:flex;flex-direction:column;gap:8px}
@@ -829,9 +854,10 @@ try{document.documentElement.dataset.theme=localStorage.getItem("yntb_theme_v2")
   <div id="focusList" class="notranslate" lang="zh-CN" translate="no"></div>
 </details>
 <p class="quality-summary" id="qualitySummary"></p>
-<div class="resultbar"><h2>项目库<span class="result-scope" id="resultScope"></span></h2><div class="resultline" id="resultline" role="status" aria-live="polite"></div></div>
+<div class="resultbar" id="resultbar"><h2>项目库<span class="result-scope" id="resultScope"></span></h2><div class="resultline" id="resultline" role="status" aria-live="polite"></div></div>
 <div class="list-head" aria-hidden="true"><span>项目名称 / 标的类型</span><span>单位</span><span>公告状态</span><span class="amount-label">金额</span><span class="date-label">公告日期</span><span></span></div>
 <div class="cards notranslate" id="cards" lang="zh-CN" translate="no"></div>
+<nav class="pager notranslate" id="pager" aria-label="项目库分页" lang="zh-CN" translate="no" hidden></nav>
 
 <details class="notes notranslate" id="cfgPanel" lang="zh-CN" translate="no">
   <summary>检索配置</summary>
@@ -1347,7 +1373,7 @@ function makeUnitFilters(){
   if(others)items.push(["qs",others.name,viewRecords().filter(r=>r.org==="qs").length]);
   makePills("orgOverview",items,"org");
 }
-const state = {archive:"unique",org:"all", year:"all", cat:"all", ai:"all", st:"all", plan:"all", amtBand:"all", starOnly:false, sort:"new", q:""};
+const state = {archive:"unique",org:"all", year:"all", cat:"all", ai:"all", st:"all", plan:"all", amtBand:"all", starOnly:false, sort:"new", q:"", page:1, pageSize:15};
 const openProjects = new Set();
 let rankTab = "st";
 const LS_STARS = "yntb_stars_v1";
@@ -1386,6 +1412,8 @@ function syncHash(){
     if(state.sort!=="new") p.set("sort",state.sort);
     if(state.starOnly) p.set("star","1");
     if(state.q.trim()) p.set("q",state.q.trim());
+    if(state.pageSize!==undefined && state.pageSize!==15) p.set("ps",String(state.pageSize));
+    if(state.page>1) p.set("pg",String(state.page));
     const next=p.toString() ? "#"+p.toString() : "";
     if(location.hash!==next) history.replaceState(null,"",location.pathname+location.search+next);
   }catch(e){}
@@ -1396,6 +1424,8 @@ function loadFromHash(){
     const p=new URLSearchParams(location.hash.slice(1));
     ["org","year","st","cat","plan","ai","amtBand","archive","sort"].forEach(k=>{ if(p.has(k)) state[k]=p.get(k); });
     if(p.get("star")==="1") state.starOnly=true;
+    if(p.has("ps")){ const ps=+p.get("ps"); if([0,15,30,50].includes(ps)) state.pageSize=ps; }
+    if(p.has("pg")){ const pg=+p.get("pg"); if(Number.isInteger(pg)&&pg>=1) state.page=pg; }
     if(p.has("q")){ state.q=p.get("q").trim().toLowerCase(); const qEl=document.getElementById("q"); if(qEl) qEl.value=p.get("q"); }
     return p.get("p") || null;
   }catch(e){ return null; }
@@ -1408,13 +1438,16 @@ function updateFloatBar(){
 function locateRecord(idx){
   const target=DATA[idx];
   if(!target) return;
-  const rows=filtered();
+  let rows=filtered();
   if(!rows.some(r=>r._index===idx)){
     ["org","year","st","cat","plan","ai","amtBand"].forEach(k=>state[k]="all");
     state.q=""; state.starOnly=false;
     const qEl=document.getElementById("q"); if(qEl) qEl.value="";
     refreshPills();
+    rows=filtered();
   }
+  const pos=rows.findIndex(r=>r._index===idx);
+  if(pos>=0 && state.pageSize>0){ state.page=Math.floor(pos/state.pageSize)+1; syncHash(); }
   openProjects.add(idx);
   render();
   const el=document.querySelector('.project[data-record="'+idx+'"]');
@@ -1449,7 +1482,8 @@ function makePills(el, items, key){
     box.appendChild(b);
   });
 }
-function refreshPills(){
+function refreshPills(resetPage=true){
+  if(resetPage && state.page>1) state.page=1;
   document.querySelectorAll(".pill[data-key],.unit-tile[data-key]").forEach(b=>{
     const selected = pillOn(b.dataset.key, b.dataset.val);
     b.classList.toggle("on", selected);
@@ -1642,12 +1676,23 @@ function render(){
   if(!rows.length){
     box.innerHTML='<div class="empty">没有符合条件的项目<br><button class="pill" id="emptyReset">清除筛选</button></div>';
     document.getElementById("emptyReset").onclick=resetFilters;
+    const pager=document.getElementById("pager"); if(pager){ pager.hidden=true; pager.innerHTML=""; }
+    if(typeof renderAnalytics==="function") renderAnalytics(rows);
     return;
   }
+  const ps=state.pageSize;
+  const usePager=typeof ps==="number" && ps>0;
+  const totalPages=usePager ? Math.max(1, Math.ceil(rows.length/ps)) : 1;
+  if(usePager){
+    const cur=Math.min(Math.max(1, Math.floor(Number(state.page)||1)), totalPages);
+    state.page=cur;
+  }
+  const start=usePager ? (state.page-1)*ps : 0;
+  const viewList=usePager ? rows.slice(start, start+ps) : rows;
   const stars=typeof getStars==="function" ? getStars() : new Set();
   const hi=(typeof highlightText==="function") ? highlightText : (s=>esc(s));
   const clean=(typeof cleanEntityName==="function") ? cleanEntityName : (()=>"");
-  box.innerHTML=rows.map(r=>{
+  box.innerHTML=viewList.map(r=>{
     const c=CAT[recordCategory(r)]||CAT.uncertain,a=AIL[r.ai],fa=fmtExactAmt(r.amt),idx=r._index;
     const pending=/待核实/.test(r.date+" "+r.winner)||r.review?.pending;
     const rk=r.id||("row:"+idx), isStar=stars.has(rk);
@@ -1680,8 +1725,53 @@ function render(){
         '<button type="button" class="actbtn" data-act="link" data-idx="'+idx+'">复制直达链接</button>'+
       '</div></div></details>';
   }).join("");
+  if(typeof renderPager==="function") renderPager(rows.length, start, viewList.length, totalPages);
   if(typeof renderAnalytics==="function") renderAnalytics(rows);
   if(typeof updateFloatBar==="function") updateFloatBar();
+}
+function renderPager(total, start, shown, totalPages){
+  const el=document.getElementById("pager");
+  if(!el) return;
+  const ps=state.pageSize;
+  if(typeof ps!=="number" || (ps===15 && total<=15)){
+    el.hidden=true; el.innerHTML=""; return;
+  }
+  el.hidden=false;
+  const cur=state.page||1;
+  const pages=[];
+  if(totalPages<=7){
+    for(let i=1;i<=totalPages;i++) pages.push(i);
+  }else{
+    pages.push(1);
+    if(cur>3) pages.push("...");
+    for(let i=Math.max(2,cur-1);i<=Math.min(totalPages-1,cur+1);i++) pages.push(i);
+    if(cur<totalPages-2) pages.push("...");
+    pages.push(totalPages);
+  }
+  const navHtml=ps>0 && totalPages>1 ? (
+    '<div class="pager-nav">'+
+      '<button type="button" class="pgbtn" data-pg="'+(cur-1)+'"'+(cur<=1?' disabled':'')+' aria-label="上一页">上一页</button>'+
+      pages.map(p=>p==="..."?'<span class="pg-ellipsis" aria-hidden="true">…</span>':'<button type="button" class="pgbtn'+(p===cur?' on':'')+'" data-pg="'+p+'"'+(p===cur?' aria-current="page"':'')+'>'+p+'</button>').join("")+
+      '<button type="button" class="pgbtn" data-pg="'+(cur+1)+'"'+(cur>=totalPages?' disabled':'')+' aria-label="下一页">下一页</button>'+
+    '</div>'
+  ) : '';
+  const sizeHtml='<label class="pager-size"><span>每页</span><select id="pageSizeSel" aria-label="每页显示条数">'+
+    [[15,"15 条"],[30,"30 条"],[50,"50 条"],[0,"全部"]].map(([v,lbl])=>'<option value="'+v+'"'+(ps===v?' selected':'')+'>'+lbl+'</option>').join("")+
+  '</select></label>';
+  el.innerHTML='<span class="pager-info">显示第 <b>'+(start+1)+'–'+(start+shown)+'</b> 条，共 <b>'+total+'</b> 条'+(ps>0?'（第 '+cur+' / '+totalPages+' 页）':'')+'</span>'+navHtml+sizeHtml;
+  el.querySelectorAll("[data-pg]").forEach(btn=>{
+    btn.onclick=()=>{
+      const next=+btn.dataset.pg;
+      if(!Number.isInteger(next)||next<1||next>totalPages||next===state.page) return;
+      state.page=next; syncHash(); render();
+      const rb=document.getElementById("resultbar");
+      if(rb && rb.scrollIntoView) rb.scrollIntoView({behavior:"smooth",block:"start"});
+    };
+  });
+  const sel=el.querySelector("#pageSizeSel");
+  if(sel) sel.onchange=()=>{
+    state.pageSize=+sel.value; state.page=1; syncHash(); render();
+  };
 }
 function renderAnalytics(rows){
   const deck=document.getElementById("analyticsDeck");
@@ -1947,7 +2037,7 @@ function init(){
   const monthText=m=>String(m).slice(0,4)+"年"+Number(String(m).slice(4))+"月";
   document.getElementById("dataRange").textContent=monthText(months[0])+" – "+monthText(months.at(-1));
   document.getElementById("qualitySummary").textContent="保留原记录 "+DATA.length+" 条 · 合并重复 "+(DATA.length-allRows.length)+" 条 · 候选/预公示 "+allRows.filter(r=>recordStage(r)==="candidate").length+" 条 · 金额未披露 "+totals.missing+" 条。成交额与预算分别统计；持续追踪显示开标、截止和核验进度，结果以官方公告为准。";
-  initTheme(); refreshPills(); render(); buildFocus(); initCsv(); checkStale(); initConfigPanel();
+  initTheme(); refreshPills(false); render(); buildFocus(); initCsv(); checkStale(); initConfigPanel();
   if(anchorP){
     const found=viewRecords(true).findIndex(r=>r.id===anchorP || String(r._index)===anchorP);
     if(found>=0) locateRecord(viewRecords(true)[found]._index);
